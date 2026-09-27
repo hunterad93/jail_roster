@@ -25,6 +25,31 @@ INMATE_RE = re.compile(
 CHARGE_RE = re.compile(r"^\d{2}-\d+-\d+|^[A-Z]{2,3}\s+Hold")
 
 
+# Charges column starts around x=469; everything left of this is the inmate row.
+CHARGES_X = 460
+# A charges cell starts ~6pt above its name line (wrapped cells are top-aligned
+# while the name is vertically offset), so a charge line belongs to the last
+# inmate whose name line is at most this far below it.
+CHARGE_LEAD = 8
+
+
+def _page_lines(page) -> list[tuple[float, str, str]]:
+    """Group words into visual lines: (top, left-column text, charges-column text)."""
+    rows: dict[float, list[dict]] = {}
+    for w in page.extract_words():
+        top = round(w["top"], 1)
+        key = next((t for t in rows if abs(t - top) < 1), top)
+        rows.setdefault(key, []).append(w)
+
+    lines = []
+    for top in sorted(rows):
+        words = sorted(rows[top], key=lambda w: w["x0"])
+        left = " ".join(w["text"] for w in words if w["x0"] < CHARGES_X)
+        right = " ".join(w["text"] for w in words if w["x0"] >= CHARGES_X)
+        lines.append((top, left, right))
+    return lines
+
+
 def scrape() -> list[dict]:
     log.info("Scraping %s...", JAIL_NAME)
     resp = http_get(URL)
@@ -32,51 +57,53 @@ def scrape() -> list[dict]:
 
     pdf = pdfplumber.open(io.BytesIO(resp.content))
 
-    all_lines = []
-    for page in pdf.pages:
-        text = page.extract_text()
-        if text:
-            all_lines.extend(text.split("\n"))
-
     inmates: list[dict] = []
-    current: dict | None = None
-    current_charges: list[str] = []
+    charges: list[list[str]] = []
+    expected_total = None
 
-    for line in all_lines:
-        line = line.strip()
-        if not line or line.startswith("Roster Printed") or line.startswith("Last, First"):
-            continue
-
-        match = INMATE_RE.match(line)
-        if match:
-            if current:
-                current["charges"] = "; ".join(current_charges)
-                inmates.append(current)
-
-            last_name = match.group(1).strip()
+    for page in pdf.pages:
+        lines = _page_lines(page)
+        name_tops = []
+        for top, left, _ in lines:
+            if total := re.match(r"Total Records:\s*(\d+)", left):
+                expected_total = int(total.group(1))
+            match = INMATE_RE.match(left)
+            if not match:
+                continue
             first_middle = match.group(2).strip().split()
-            first_name = first_middle[0] if first_middle else ""
-            middle_name = " ".join(first_middle[1:]) if len(first_middle) > 1 else ""
-            booking_date = match.group(8)
-
-            current = Inmate(
+            inmates.append(Inmate(
                 jail=JAIL_NAME,
-                last_name=last_name,
-                first_name=first_name,
-                middle_name=middle_name,
-                booking_date=booking_date,
-            ).to_dict()
-            current_charges = []
+                last_name=match.group(1).strip(),
+                first_name=first_middle[0] if first_middle else "",
+                middle_name=" ".join(first_middle[1:]),
+                booking_date=match.group(8),
+            ).to_dict())
+            charges.append([])
+            name_tops.append((top, len(inmates) - 1))
 
-            remainder = line[match.end():].strip()
-            if remainder:
-                current_charges.append(remainder)
-        elif current is not None:
-            current_charges.append(line)
+        for top, left, right in lines:
+            if not right or left.startswith(("Roster Printed", "Last, First")) or right.startswith("Page "):
+                continue
+            owner = None
+            for name_top, idx in name_tops:
+                if name_top - CHARGE_LEAD <= top:
+                    owner = idx
+            if owner is None:
+                # Continuation from the previous page, above this page's first inmate
+                owner = len(inmates) - len(name_tops) - 1
+                if owner < 0:
+                    continue
+            if charges[owner] and not CHARGE_RE.match(right):
+                charges[owner][-1] += " " + right  # wrapped continuation
+            else:
+                charges[owner].append(right)
 
-    if current:
-        current["charges"] = "; ".join(current_charges)
-        inmates.append(current)
+    for inmate, c in zip(inmates, charges):
+        inmate["charges"] = "; ".join(c)
+
+    if expected_total is not None and expected_total != len(inmates):
+        log.warning("%s: parsed %d inmates but PDF says Total Records: %d",
+                    JAIL_NAME, len(inmates), expected_total)
 
     log.info("Found %d inmates in %s", len(inmates), JAIL_NAME)
     return inmates
