@@ -8,14 +8,11 @@ log = logging.getLogger(__name__)
 
 URL = "https://www.broadwatercountysheriff.org/roster.php"
 JAIL_NAME = "Broadwater County"
+PAGE_STEP = 10  # roster shows 10 per page; ?grp=N*10 is page N
+MAX_PAGES = 50
 
 
-def scrape() -> list[dict]:
-    log.info("Scraping %s...", JAIL_NAME)
-    resp = http_get(URL)
-    resp.raise_for_status()
-
-    soup = BeautifulSoup(resp.text, "lxml")
+def _parse_page(soup: BeautifulSoup) -> list[dict]:
     inmates: list[dict] = []
 
     for div in soup.find_all("div", class_="inmate_div"):
@@ -65,5 +62,28 @@ def scrape() -> list[dict]:
         )
         inmates.append(inmate.to_dict())
 
-    log.info("Found %d inmates in %s", len(inmates), JAIL_NAME)
     return inmates
+
+
+def scrape() -> list[dict]:
+    log.info("Scraping %s...", JAIL_NAME)
+
+    inmates: dict[tuple, dict] = {}
+    for page in range(1, MAX_PAGES + 1):
+        resp = http_get(URL, params={"grp": page * PAGE_STEP})
+        resp.raise_for_status()
+
+        page_inmates = _parse_page(BeautifulSoup(resp.text, "lxml"))
+        new = 0
+        for i in page_inmates:
+            key = (i["last_name"], i["first_name"], i["middle_name"], i["booking_date"])
+            if key not in inmates:
+                inmates[key] = i
+                new += 1
+        # Past the last page the site returns an empty list; stop on no new records too
+        # in case it ever starts repeating a page instead.
+        if not new:
+            break
+
+    log.info("Found %d inmates in %s", len(inmates), JAIL_NAME)
+    return list(inmates.values())

@@ -12,7 +12,7 @@ URL = "https://www.lakemt.gov/DocumentCenter/View/816/Jail_Roster"
 JAIL_NAME = "Lake County"
 
 INMATE_RE = re.compile(
-    r"^([A-Z][A-Z'-]+),\s+([A-Z][A-Z'-]+(?:\s+[A-Z][A-Z'-]+)*)\s*"
+    r"^([A-Z][A-Z' -]*[A-Z]),\s+([A-Z][A-Z'-]+(?:\s+[A-Z][A-Z'-]+)*)\s*"
     r"(\d{2}-\d+)\s+"
     r"(\d{1,3})\s+"
     r"(\S+(?:\s+or)?\s*\S*)\s+"  # race (may be "Black or", "American")
