@@ -10,7 +10,9 @@ from jail_roster.scrapers.base import Inmate, http_get
 
 log = logging.getLogger(__name__)
 
-URL = "https://www.lccountymt.gov/files/assets/county/v/9999/sheriff/documents/jail-roster.pdf"
+# Unversioned path redirects to the latest upload. Note the underscore: the old
+# jail-roster.pdf (hyphen) path still resolves but is a stale June 2026 copy.
+URL = "https://www.lccountymt.gov/files/assets/county/sheriff/documents/jail_roster.pdf"
 JAIL_NAME = "Lewis & Clark County"
 
 INMATE_RE = re.compile(
@@ -24,16 +26,24 @@ INMATE_RE = re.compile(
 
 
 def _fetch_pdf() -> bytes:
+    """Try a direct download first; fall back to ScraperAPI only if blocked."""
     api_key = os.environ.get("SCRAPER_API_KEY")
-    if api_key:
-        log.info("Using ScraperAPI proxy for %s", JAIL_NAME)
-        resp = httpx.get(
-            "https://api.scraperapi.com",
-            params={"api_key": api_key, "url": URL},
-            timeout=90,
-        )
-    else:
-        resp = http_get(URL)
+    try:
+        # The site's Akamai rejects a spoofed browser UA (TLS fingerprint mismatch)
+        # but lets an honest non-browser UA through.
+        resp = http_get(URL, headers={"User-Agent": "jail-roster-scraper/1.0"})
+        resp.raise_for_status()
+        return resp.content
+    except httpx.HTTPError as e:
+        if not api_key:
+            raise
+        log.warning("%s direct fetch failed (%s), falling back to ScraperAPI", JAIL_NAME, e)
+
+    resp = httpx.get(
+        "https://api.scraperapi.com",
+        params={"api_key": api_key, "url": URL},
+        timeout=90,
+    )
     resp.raise_for_status()
     return resp.content
 

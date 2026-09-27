@@ -14,7 +14,7 @@ log = logging.getLogger(__name__)
 PORTAL = "https://portal-mt-gallatin-so.centralsquarecloudgov.com"
 BASE_URL = f"{PORTAL}/api/portal/inmates"
 JAIL_NAME = "Gallatin County"
-PAGE_SIZE = 50
+PAGE_SIZE = 500  # one page covers the whole roster; each page costs a ScraperAPI credit
 
 SCRAPER_API = "https://api.scraperapi.com"
 
