@@ -13,6 +13,7 @@ log = logging.getLogger(__name__)
 
 PORTAL = "https://portal-mt-gallatin-so.centralsquarecloudgov.com"
 BASE_URL = f"{PORTAL}/api/portal/inmates"
+REFERER = f"{PORTAL}/inmates"  # /load returns 400 "referrer header is missing" without it
 JAIL_NAME = "Gallatin County"
 PAGE_SIZE = 500  # one page covers the whole roster; each page costs a ScraperAPI credit
 
@@ -87,6 +88,7 @@ def _scrape_via_proxy(api_key: str) -> list[dict]:
                     "X-CSRF-TOKEN": csrf_token,
                     "Content-Type": "application/json",
                     "Cookie": cookie_str,
+                    "Referer": REFERER,
                 },
                 content=json.dumps({
                     "name": "",
@@ -133,7 +135,7 @@ def _scrape_direct() -> list[dict]:
         while True:
             resp = client.post(
                 f"{BASE_URL}/load",
-                headers={"X-CSRF-TOKEN": csrf_token},
+                headers={"X-CSRF-TOKEN": csrf_token, "Referer": REFERER},
                 json={
                     "name": "",
                     "race": "all",

@@ -1,4 +1,5 @@
 import logging
+import re
 import time
 from datetime import datetime, timezone
 
@@ -39,6 +40,11 @@ EXPECTED_MIN_COUNTS = {
 }
 
 
+def _redact(err: Exception) -> str:
+    # httpx errors include the full request URL, which carries the ScraperAPI key
+    return re.sub(r"api_key=[^&\s']+", "api_key=REDACTED", str(err))
+
+
 def _dedup_inmates(inmates: list[dict]) -> list[dict]:
     seen = set()
     deduped = []
@@ -70,7 +76,7 @@ def scrape_all() -> tuple[list[dict], list[dict]]:
                 break
             except Exception as e:
                 last_err = e
-                log.warning("Failed to scrape %s (attempt %d/3): %s", name, attempt + 1, e)
+                log.warning("Failed to scrape %s (attempt %d/3): %s", name, attempt + 1, _redact(e))
         if last_err is not None:
             log.error("Failed to scrape %s after 3 attempts", name)
             metadata.append({
@@ -78,7 +84,7 @@ def scrape_all() -> tuple[list[dict], list[dict]]:
                 "status": "error",
                 "count": 0,
                 "last_success": "",
-                "error": str(last_err),
+                "error": _redact(last_err),
                 "url": url,
             })
         else:
