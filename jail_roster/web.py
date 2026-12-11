@@ -561,6 +561,7 @@ _DASHBOARD_HTML = """\
   .status-dot.ok { background: var(--green); }
   .status-dot.warning { background: var(--amber); }
   .status-dot.error { background: var(--red); }
+  .status-dot.paused { background: var(--red); }
   .status-dot.stale { background: var(--amber); }
 
   .status-county { font-weight: 500; min-width: 120px; }
@@ -625,7 +626,7 @@ _DASHBOARD_HTML = """\
   <details class="disclaimer">
     <summary>Disclaimer</summary>
     <p>This tool aggregates publicly available jail roster data from county sheriff websites across Montana. It is not an official government resource. Data may be incomplete, delayed, or inaccurate. Always verify information through official county sources before relying on it.</p>
-    <p>Some counties (currently Glacier County) are excluded because their websites use bot protection (Cloudflare/SiteGround) that blocks automated access. Missoula County added Cloudflare bot protection on December 10, 2026, so its data is no longer updated; the last data collected is shown and marked STALE.</p>
+    <p>Some counties (currently Glacier County) are excluded because their websites use bot protection (Cloudflare/SiteGround) that blocks automated access. Missoula County added Cloudflare bot protection on December 10, 2026, which blocks automated access, so Missoula data is no longer collected or shown.</p>
   </details>
 
   <div class="stats-bar" id="stats-bar"></div>
@@ -829,12 +830,13 @@ function renderSyncStatus(syncStatus) {
   });
   dots += '</span>';
 
-  const failed = syncStatus.filter(s => s.status === 'error');
+  const failed = syncStatus.filter(s => s.status === 'error' || s.status === 'paused');
   const notice = document.getElementById('status-notice');
   if (failed.length) {
     notice.innerHTML = failed.map(s => {
       let t = '<strong>' + esc(s.county) + ' is failing.</strong> ' + esc(s.error || 'Unknown error') + '.';
-      if (s.last_success) t += ' Showing data from ' + timeAgo(s.last_success) + ', marked STALE.';
+      if (s.status === 'paused') t += ' Its data is not shown.';
+      else if (s.last_success) t += ' Showing data from ' + timeAgo(s.last_success) + ', marked STALE.';
       return t;
     }).join('<br>');
     notice.style.display = '';
@@ -843,7 +845,7 @@ function renderSyncStatus(syncStatus) {
   }
 
   const issues = [];
-  if (errCount > 0) issues.push(failed.map(s => s.county).join(', ') + ' failed');
+  if (failed.length > 0) issues.push(failed.map(s => s.county).join(', ') + ' failed');
   if (warnCount > 0) issues.push(warnCount + ' empty');
   if (issues.length > 0) {
     summary.innerHTML = dots + ' ' + okCount + '/' + total + ' sources synced — ' + issues.join(', ');
@@ -862,7 +864,7 @@ function renderSyncStatus(syncStatus) {
       html += '<span class="status-county">' + esc(s.county) + '</span>';
     }
     html += '<span class="status-count">' + esc(s.count || s.inmate_count || '0') + '</span>';
-    if (s.status === 'error' || s.status === 'warning') {
+    if (s.status === 'error' || s.status === 'warning' || s.status === 'paused') {
       let errText = esc(s.error || 'Unknown error');
       if (s.last_success) errText += ' · last ok ' + timeAgo(s.last_success);
       html += '<span class="status-error">' + errText + '</span>';

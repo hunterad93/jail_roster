@@ -34,8 +34,9 @@ SCRAPERS = [
 ]
 
 
-# Sources we deliberately don't scrape. They are reported as failing (so the UI keeps their
-# last data, marked stale) but make no requests and log no "Failed to scrape" alert.
+# Sources we deliberately don't scrape. They get status "paused": no requests, no
+# "Failed to scrape" alert, and (unlike "error") their old rows are not carried forward,
+# so their data disappears from the site at the next scrape.
 PAUSED = {
     # 2026-12-10: the roster moved behind Cloudflare bot protection. Browsers still work, but
     # every automated "show all" postback gets a Cloudflare block page (403).
@@ -75,7 +76,7 @@ def scrape_all() -> tuple[list[dict], list[dict]]:
         if name in PAUSED:
             log.info("Skipping %s: %s", name, PAUSED[name])
             metadata.append({
-                "county": name, "status": "error", "count": 0,
+                "county": name, "status": "paused", "count": 0,
                 "last_success": "", "error": PAUSED[name], "url": url,
             })
             continue
