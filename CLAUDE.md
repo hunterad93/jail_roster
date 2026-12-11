@@ -38,3 +38,9 @@ Check usage: `curl "https://api.scraperapi.com/account?api_key=<key>"`.
 
 Only Gallatin uses it every run (xsrf token + one page = 2 credits); Lewis & Clark fetches directly and
 falls back to the proxy only if blocked. Expect ~300 credits/month; much more means something is falling back or retrying.
+
+## Checking county sites by hand
+Use Claude in Chrome (the user's real Chrome), not the built-in Claude browser. Cloudflare-protected
+rosters block the built-in browser like a bot, so it can't tell a site-wide outage apart from a bot block.
+Missoula is paused in `PAUSED` (`jail_roster/scrapers/__init__.py`) since 2026-12-10 for this reason:
+browsers can use its "ALL" postback, automated clients get a Cloudflare 403.
