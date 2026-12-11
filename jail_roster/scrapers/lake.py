@@ -22,6 +22,13 @@ INMATE_RE = re.compile(
     r"(\S+)"
 )
 
+# Fallback for inmate rows INMATE_RE misses (unexpected race/sex/agency values, odd
+# punctuation in names): any left-column line with a jacket # and a booking date is an
+# inmate row. Only name and booking date are needed.
+LOOSE_INMATE_RE = re.compile(
+    r"^(\D+?)\s*\d{2}-\d+\s+.*?(\d{2}/\d{2}/\d{2})\b"
+)
+
 CHARGE_RE = re.compile(r"^\d{2}-\d+-\d+|^[A-Z]{2,3}\s+Hold")
 
 
@@ -67,16 +74,23 @@ def scrape() -> list[dict]:
         for top, left, _ in lines:
             if total := re.match(r"Total Records:\s*(\d+)", left):
                 expected_total = int(total.group(1))
-            match = INMATE_RE.match(left)
-            if not match:
+            if match := INMATE_RE.match(left):
+                last = match.group(1)
+                first_middle = match.group(2)
+                booking_date = match.group(8)
+            elif match := LOOSE_INMATE_RE.match(left):
+                log.warning("%s: row did not match INMATE_RE, parsed loosely: %r", JAIL_NAME, left)
+                last, _, first_middle = match.group(1).partition(",")
+                booking_date = match.group(2)
+            else:
                 continue
-            first_middle = match.group(2).strip().split()
+            first_middle = first_middle.strip().split()
             inmates.append(Inmate(
                 jail=JAIL_NAME,
-                last_name=match.group(1).strip(),
+                last_name=last.strip(),
                 first_name=first_middle[0] if first_middle else "",
                 middle_name=" ".join(first_middle[1:]),
-                booking_date=match.group(8),
+                booking_date=booking_date,
             ).to_dict())
             charges.append([])
             name_tops.append((top, len(inmates) - 1))
