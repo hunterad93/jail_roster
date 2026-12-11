@@ -34,6 +34,15 @@ SCRAPERS = [
 ]
 
 
+# Sources we deliberately don't scrape. They are reported as failing (so the UI keeps their
+# last data, marked stale) but make no requests and log no "Failed to scrape" alert.
+PAUSED = {
+    # 2026-12-10: the roster moved behind Cloudflare bot protection. Browsers still work, but
+    # every automated "show all" postback gets a Cloudflare block page (403).
+    "Missoula": "Paused: site now uses Cloudflare bot protection (since Dec 10, 2026), which blocks automated access",
+}
+
+
 EXPECTED_MIN_COUNTS = {
     "Missoula": 100, "Flathead": 30, "Ravalli": 15, "Gallatin": 50,
     "Yellowstone": 200, "Lewis & Clark": 40,
@@ -63,6 +72,13 @@ def scrape_all() -> tuple[list[dict], list[dict]]:
     results: list[dict] = []
     metadata: list[dict] = []
     for name, scraper, url in SCRAPERS:
+        if name in PAUSED:
+            log.info("Skipping %s: %s", name, PAUSED[name])
+            metadata.append({
+                "county": name, "status": "error", "count": 0,
+                "last_success": "", "error": PAUSED[name], "url": url,
+            })
+            continue
         started = datetime.now(timezone.utc)
         last_err = None
         inmates = None

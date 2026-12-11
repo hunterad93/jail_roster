@@ -573,6 +573,13 @@ _DASHBOARD_HTML = """\
   .status-time { color: var(--text-muted); flex: 1; text-align: right; font-size: 0.75rem; }
   .status-error { color: var(--red); font-size: 0.75rem; flex: 1; text-align: right; }
 
+  .status-notice {
+    padding: 8px 16px 10px;
+    font-size: 0.75rem;
+    color: var(--red);
+    line-height: 1.5;
+  }
+
   .status-summary {
     display: flex;
     align-items: center;
@@ -618,7 +625,7 @@ _DASHBOARD_HTML = """\
   <details class="disclaimer">
     <summary>Disclaimer</summary>
     <p>This tool aggregates publicly available jail roster data from county sheriff websites across Montana. It is not an official government resource. Data may be incomplete, delayed, or inaccurate. Always verify information through official county sources before relying on it.</p>
-    <p>Some counties (currently Glacier County) are excluded because their websites use bot protection (Cloudflare/SiteGround) that blocks automated access.</p>
+    <p>Some counties (currently Glacier County) are excluded because their websites use bot protection (Cloudflare/SiteGround) that blocks automated access. Missoula County added Cloudflare bot protection on December 10, 2026, so its data is no longer updated; the last data collected is shown and marked STALE.</p>
   </details>
 
   <div class="stats-bar" id="stats-bar"></div>
@@ -628,6 +635,7 @@ _DASHBOARD_HTML = """\
       <span class="status-summary" id="status-summary"></span>
       <span class="arrow">&#9654;</span>
     </button>
+    <div class="status-notice" id="status-notice" style="display:none"></div>
     <div class="status-body" id="status-body"></div>
   </div>
 
@@ -821,8 +829,21 @@ function renderSyncStatus(syncStatus) {
   });
   dots += '</span>';
 
+  const failed = syncStatus.filter(s => s.status === 'error');
+  const notice = document.getElementById('status-notice');
+  if (failed.length) {
+    notice.innerHTML = failed.map(s => {
+      let t = '<strong>' + esc(s.county) + ' is failing.</strong> ' + esc(s.error || 'Unknown error') + '.';
+      if (s.last_success) t += ' Showing data from ' + timeAgo(s.last_success) + ', marked STALE.';
+      return t;
+    }).join('<br>');
+    notice.style.display = '';
+  } else {
+    notice.style.display = 'none';
+  }
+
   const issues = [];
-  if (errCount > 0) issues.push(errCount + ' failed');
+  if (errCount > 0) issues.push(failed.map(s => s.county).join(', ') + ' failed');
   if (warnCount > 0) issues.push(warnCount + ' empty');
   if (issues.length > 0) {
     summary.innerHTML = dots + ' ' + okCount + '/' + total + ' sources synced — ' + issues.join(', ');
