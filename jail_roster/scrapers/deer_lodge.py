@@ -21,6 +21,11 @@ INMATE_RE = re.compile(
     r"(\d{2}/\d{2}/\d{4})\s+"  # booking date
 )
 
+# Repeated on every page / at the end of the PDF. Without skipping these, they were
+# appended to the charges of whichever inmate was last on the previous page.
+PAGE_TIMESTAMP_RE = re.compile(r"^\d{2}/\d{2}/\d{4} \(\d{2}:\d{2}\)$")  # "12/14/2026 (07:03)"
+TOTAL_RE = re.compile(r"^Total:\s*\d+$")
+
 
 def scrape() -> list[dict]:
     log.info("Scraping %s...", JAIL_NAME)
@@ -44,7 +49,7 @@ def scrape() -> list[dict]:
         line = line.strip()
         if not line or line.startswith("Facility Roster") or line.startswith("Inmate ") or line.startswith("Name ") or line.startswith("____"):
             continue
-        if re.match(r"^\d+$", line):
+        if re.match(r"^\d+$", line) or line == "-Charges" or PAGE_TIMESTAMP_RE.match(line) or TOTAL_RE.match(line):
             continue
 
         match = INMATE_RE.match(line)
