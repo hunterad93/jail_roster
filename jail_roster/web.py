@@ -9,7 +9,7 @@ from google.oauth2 import id_token
 from rapidfuzz import fuzz
 
 from jail_roster.scrapers import scrape_all
-from jail_roster.storage import read_inmates, read_metadata, write_inmates, write_metadata
+from jail_roster.storage import read_inmates, read_metadata, read_previous_day_counts, write_inmates, write_metadata
 
 log = logging.getLogger(__name__)
 
@@ -17,6 +17,7 @@ app = FastAPI()
 
 _inmates: list[dict] = []
 _sync_status: list[dict] = []
+_prev_counts: dict[str, int] = {}
 _last_updated: float = 0
 _lock = threading.Lock()
 
@@ -26,7 +27,7 @@ def _load_data() -> tuple[list[dict], list[dict]]:
 
 
 def _refresh_cache():
-    global _inmates, _sync_status, _last_updated
+    global _inmates, _sync_status, _prev_counts, _last_updated
     with _lock:
         try:
             _inmates, _sync_status = _load_data()
@@ -34,6 +35,10 @@ def _refresh_cache():
             log.info("Cache refreshed: %d inmates", len(_inmates))
         except Exception:
             log.exception("Failed to refresh cache from sheet")
+        try:
+            _prev_counts = read_previous_day_counts()
+        except Exception:
+            log.exception("Failed to load previous day's counts")
 
 
 def _get_inmates() -> list[dict]:
@@ -143,6 +148,7 @@ def stats():
     return {
         "total": len(inmates),
         "by_jail": jails,
+        "prev_by_jail": _prev_counts,
         "last_updated": _last_updated,
         "sync_status": _sync_status,
     }
@@ -238,6 +244,10 @@ _DASHBOARD_HTML = """\
     font-weight: 600;
     font-size: 0.9rem;
   }
+
+  .stat-chip .delta { font-size: 0.75rem; font-weight: 500; white-space: nowrap; }
+  .stat-chip .delta.up { color: #16a34a; }
+  .stat-chip .delta.down { color: #dc2626; }
 
   .search-wrap {
     position: relative;
@@ -876,15 +886,25 @@ function renderSyncStatus(syncStatus) {
   body.innerHTML = html;
 }
 
+function deltaHtml(now, before) {
+  if (!before || now === before) return '';
+  const pct = (now - before) / before * 100;
+  const up = pct > 0;
+  const title = (up ? '+' : '') + (now - before) + ' since yesterday (' + before + ' \u2192 ' + now + ')';
+  return '<span class="delta ' + (up ? 'up' : 'down') + '" title="' + esc(title) + '">' +
+    (up ? '\u25B2' : '\u25BC') + ' ' + Math.abs(pct).toFixed(1) + '%</span>';
+}
+
 async function loadStats() {
   try {
     const resp = await fetch('/api/stats');
     const data = await resp.json();
     const bar = document.getElementById('stats-bar');
+    const prev = data.prev_by_jail || {};
     let html = '<div class="stat-chip">Total <span class="count">' + data.total + '</span></div>';
     for (const [jail, count] of Object.entries(data.by_jail)) {
       const short = jail.replace(' County', '');
-      html += '<div class="stat-chip">' + esc(short) + ' <span class="count">' + count + '</span></div>';
+      html += '<div class="stat-chip">' + esc(short) + ' <span class="count">' + count + '</span>' + deltaHtml(count, prev[jail]) + '</div>';
     }
     bar.innerHTML = html;
     renderSyncStatus(data.sync_status);

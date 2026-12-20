@@ -2,7 +2,7 @@ import csv
 import gzip
 import io
 import logging
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from google.cloud import storage
 
@@ -57,6 +57,28 @@ def read_metadata() -> list[dict]:
     text = blob.download_as_text()
     reader = csv.DictReader(io.StringIO(text))
     return list(reader)
+
+
+def read_previous_day_counts(max_days_back: int = 7) -> dict[str, int]:
+    """Inmate counts per jail as of the end of the previous day of data.
+
+    Each archive snapshot holds the live data from just before an overwrite, so the earliest
+    snapshot in the newest day folder is the last data from the day before. Before today's
+    first scrape that falls back to yesterday's folder, comparing yesterday with the day before.
+    """
+    bucket = _get_bucket()
+    today = datetime.now(timezone.utc).date()
+    for days_back in range(max_days_back + 1):
+        day = (today - timedelta(days=days_back)).strftime("%Y-%m-%d")
+        names = sorted(b.name for b in bucket.list_blobs(prefix=f"archive/{day}/inmates_"))
+        if names:
+            text = gzip.decompress(bucket.blob(names[0]).download_as_bytes()).decode()
+            counts: dict[str, int] = {}
+            for row in csv.DictReader(io.StringIO(text)):
+                jail = row.get("jail", "Unknown")
+                counts[jail] = counts.get(jail, 0) + 1
+            return counts
+    return {}
 
 
 def write_inmates(inmates: list[dict]):
