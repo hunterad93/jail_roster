@@ -40,9 +40,9 @@ Free plan: 1,000 credits/month, billing cycle resets on the 1st (~13:35 UTC). Pa
 running out just makes proxied scrapes fail until reset. Key is in Secret Manager as `SCRAPER_API_KEY`.
 Check usage: `curl "https://api.scraperapi.com/account?api_key=<key>"`.
 
-Only Gallatin uses it every run (xsrf token + one page = 2 credits); Lewis & Clark, Wheatland (2 requests)
+Gallatin and Glacier use it every run (2 credits each: Gallatin xsrf token + one page, Glacier media API + PDF); Lewis & Clark, Wheatland (2 requests)
 and Park fetch directly and fall back to the proxy only if blocked (`http_get_with_fallback` in `base.py`).
-Expect ~120 credits/month from Gallatin, up to ~300 while Wheatland and Park are blocked from Cloud Run
+Expect ~240 credits/month from Gallatin + Glacier, up to ~420 while Wheatland and Park are blocked from Cloud Run
 (they were as of 2026-12-19); much more means something else is falling back or retrying.
 
 ## Checking county sites by hand
@@ -52,7 +52,7 @@ Missoula is paused in `PAUSED` (`jail_roster/scrapers/__init__.py`) since 2026-1
 browsers can use its "ALL" postback, automated clients get a Cloudflare 403.
 
 ## Blocked counties: what was tried (2026-12-20)
-Both stay off by the user's decision. Read this before retrying.
+Missoula stays off by the user's decision; Glacier was brought back via ScraperAPI. Read this before retrying.
 
 **Missoula.** The GET of `/jailroster/Inmates` works from anywhere (it only shows last names starting
 with A). Every postback ("ALL" and the letter buttons) gets a Cloudflare challenge unless it comes from
@@ -61,13 +61,17 @@ a real browser on a normal desktop. URL query params are ignored; CourtSchedule/
 - Failed: nodriver headless (Mac); nodriver + visible Chrome on Xvfb in Cloud Run, from Google's IP
   and through a residential proxy; Camoufox on Cloud Run (Google IP); Chrome on a GCE Windows VM.
   So the container/VM browser fingerprint is the blocker, not only the IP.
-- Untested: Camoufox through a residential proxy; ScraperAPI ultra_premium (paid plans only).
+- Failed: nodriver + visible Chrome on a GitHub Actions macOS runner (Azure IP). Cloudflare seems to
+  need both a real desktop and a residential IP.
+- Untested: Camoufox through a residential proxy; ScraperAPI ultra_premium (paid plans only); hosted
+  unblocker browsers (Bright Data Scraping Browser, Zyte, ZenRows).
 - Works: nodriver with a visible Chrome window on the user's Mac (~300 inmates, passes in ~4 s).
 
-**Glacier** (dropped in `1c0abe4`; old scraper recoverable with `git show 1c0abe4^:jail_roster/scrapers/glacier.py`).
+**Glacier** (dropped in `1c0abe4`, restored 2026-12-20).
 The old route still works: WP media API `?search=active_inmate_report&mime_type=application/pdf`
 returns the latest PDF, and the old parser still reads it. The site (SiteGround) hangs after the TLS
 handshake for plain httpx/curl, but `curl_cffi` with `impersonate="chrome"` succeeds from the Mac.
-From Cloud Run it returns a non-JSON block page. Untested: curl_cffi through a residential proxy.
+From Cloud Run it returns a non-JSON block page. ScraperAPI's standard proxy works, so `glacier.py` now
+fetches both the media API and the PDF through it (restored 2026-12-20).
 
 Compute Engine was enabled for the Windows VM test; nothing runs on it.

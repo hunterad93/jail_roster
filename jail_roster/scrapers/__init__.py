@@ -14,6 +14,7 @@ from jail_roster.scrapers.deer_lodge import scrape as scrape_deer_lodge
 from jail_roster.scrapers.wheatland import scrape as scrape_wheatland
 from jail_roster.scrapers.jefferson import scrape as scrape_jefferson
 from jail_roster.scrapers.broadwater import scrape as scrape_broadwater
+from jail_roster.scrapers.glacier import scrape as scrape_glacier
 from jail_roster.scrapers.yellowstone import scrape as scrape_yellowstone
 
 log = logging.getLogger(__name__)
@@ -27,9 +28,10 @@ SCRAPERS = [
     ("Lake", scrape_lake, "https://www.lakemt.gov/DocumentCenter/View/816/Jail_Roster"),
     ("Lewis & Clark", scrape_lewis_clark, "https://www.lccountymt.gov/Sheriff/Detention-Center"),
     ("Deer Lodge", scrape_deer_lodge, "https://www.adlc.us/DocumentCenter/View/248/Jail-Roster-PDF"),
-    ("Wheatland", scrape_wheatland, "https://wheatlandcomt.gov/sheriff/"),
+    ("Wheatland", scrape_wheatland, "https://wheatlandcomt.gov/departments/sheriffs-office/"),
     ("Jefferson", scrape_jefferson, "https://jefferson-so-mt.zuercherportal.com/#/inmates"),
     ("Broadwater", scrape_broadwater, "https://www.broadwatercountysheriff.org/roster.php"),
+    ("Glacier", scrape_glacier, "https://glaciercountymt.gov/category/jail-roster/"),
     ("Yellowstone", scrape_yellowstone, "https://www.yellowstonecountymt.gov/sheriff/detention/dcsearch.asp"),
 ]
 

@@ -636,7 +636,7 @@ _DASHBOARD_HTML = """\
   <details class="disclaimer">
     <summary>Disclaimer</summary>
     <p>This tool aggregates publicly available jail roster data from county sheriff websites across Montana. It is not an official government resource. Data may be incomplete, delayed, or inaccurate. Always verify information through official county sources before relying on it.</p>
-    <p>Some counties (currently Glacier County) are excluded because their websites use bot protection (Cloudflare/SiteGround) that blocks automated access. Missoula County added Cloudflare bot protection on December 10, 2026, which blocks automated access, so Missoula data is no longer collected or shown.</p>
+    <p>Missoula County added Cloudflare bot protection on December 10, 2026, which blocks automated access, so Missoula data is no longer collected or shown.</p>
   </details>
 
   <div class="stats-bar" id="stats-bar"></div>

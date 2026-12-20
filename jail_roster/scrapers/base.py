@@ -28,6 +28,19 @@ def http_get(url: str, **kwargs) -> httpx.Response:
     return httpx.get(url, headers=headers, **kwargs)
 
 
+def scraperapi_get(url: str, params: dict | None = None) -> httpx.Response:
+    """GET `url` through ScraperAPI (1 credit per successful request). Needs SCRAPER_API_KEY."""
+    if params:
+        url = str(httpx.URL(url, params=params))
+    resp = httpx.get(
+        SCRAPER_API,
+        params={"api_key": os.environ["SCRAPER_API_KEY"], "url": url},
+        timeout=SCRAPER_API_TIMEOUT,
+    )
+    resp.raise_for_status()
+    return resp
+
+
 def http_get_with_fallback(
     url: str,
     jail_name: str,
@@ -55,9 +68,7 @@ def http_get_with_fallback(
         return resp
 
     log.warning("%s direct fetch failed (%s), falling back to ScraperAPI", jail_name, reason)
-    resp = httpx.get(SCRAPER_API, params={"api_key": api_key, "url": url}, timeout=SCRAPER_API_TIMEOUT)
-    resp.raise_for_status()
-    return resp
+    return scraperapi_get(url)
 
 
 @dataclass
