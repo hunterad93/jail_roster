@@ -5,11 +5,12 @@ import re
 import pdfplumber
 from bs4 import BeautifulSoup
 
-from jail_roster.scrapers.base import Inmate, http_get
+from jail_roster.scrapers.base import Inmate, http_get_with_fallback
 
 log = logging.getLogger(__name__)
 
-SHERIFF_URL = "https://wheatlandcomt.gov/sheriff/"
+# Moved in a Dec 2026 site redesign; the old /sheriff/ path redirects here.
+SHERIFF_URL = "https://wheatlandcomt.gov/departments/sheriffs-office/"
 JAIL_NAME = "Wheatland County"
 
 INMATE_RE = re.compile(
@@ -22,8 +23,7 @@ BOND_RE = re.compile(r"^[▪■]\s+(.+)$")
 
 
 def _find_pdf_url() -> str:
-    resp = http_get(SHERIFF_URL)
-    resp.raise_for_status()
+    resp = http_get_with_fallback(SHERIFF_URL, JAIL_NAME)
     soup = BeautifulSoup(resp.text, "lxml")
     for link in soup.find_all("a", href=True):
         text = link.get_text(strip=True).lower()
@@ -40,8 +40,7 @@ def scrape() -> list[dict]:
     pdf_url = _find_pdf_url()
     log.info("Found PDF at %s", pdf_url)
 
-    resp = http_get(pdf_url)
-    resp.raise_for_status()
+    resp = http_get_with_fallback(pdf_url, JAIL_NAME)
 
     pdf = pdfplumber.open(io.BytesIO(resp.content))
 

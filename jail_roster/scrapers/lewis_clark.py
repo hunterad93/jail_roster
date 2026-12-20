@@ -1,12 +1,10 @@
 import io
 import logging
-import os
 import re
 
-import httpx
 import pdfplumber
 
-from jail_roster.scrapers.base import Inmate, http_get
+from jail_roster.scrapers.base import Inmate, http_get_with_fallback
 
 log = logging.getLogger(__name__)
 
@@ -26,25 +24,9 @@ INMATE_RE = re.compile(
 
 
 def _fetch_pdf() -> bytes:
-    """Try a direct download first; fall back to ScraperAPI only if blocked."""
-    api_key = os.environ.get("SCRAPER_API_KEY")
-    try:
-        # The site's Akamai rejects a spoofed browser UA (TLS fingerprint mismatch)
-        # but lets an honest non-browser UA through.
-        resp = http_get(URL, headers={"User-Agent": "jail-roster-scraper/1.0"})
-        resp.raise_for_status()
-        return resp.content
-    except httpx.HTTPError as e:
-        if not api_key:
-            raise
-        log.warning("%s direct fetch failed (%s), falling back to ScraperAPI", JAIL_NAME, e)
-
-    resp = httpx.get(
-        "https://api.scraperapi.com",
-        params={"api_key": api_key, "url": URL},
-        timeout=90,
-    )
-    resp.raise_for_status()
+    # The site's Akamai rejects a spoofed browser UA (TLS fingerprint mismatch)
+    # but lets an honest non-browser UA through.
+    resp = http_get_with_fallback(URL, JAIL_NAME, headers={"User-Agent": "jail-roster-scraper/1.0"})
     return resp.content
 
 

@@ -3,7 +3,7 @@ import re
 
 from bs4 import BeautifulSoup
 
-from jail_roster.scrapers.base import Inmate, http_get
+from jail_roster.scrapers.base import Inmate, http_get_with_fallback
 
 log = logging.getLogger(__name__)
 
@@ -45,10 +45,13 @@ def _parse_agency_date(text: str) -> str:
     return match.group(1) if match else text
 
 
+def _has_inmate_table(resp) -> bool:
+    return "INMATE" in resp.text and "CHARGE" in resp.text
+
+
 def scrape() -> list[dict]:
     log.info("Scraping %s...", JAIL_NAME)
-    resp = http_get(URL)
-    resp.raise_for_status()
+    resp = http_get_with_fallback(URL, JAIL_NAME, looks_ok=_has_inmate_table)
     soup = BeautifulSoup(resp.text, "lxml")
 
     tables = soup.find_all("table")
