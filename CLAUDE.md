@@ -50,3 +50,24 @@ Use Claude in Chrome (the user's real Chrome), not the built-in Claude browser. 
 rosters block the built-in browser like a bot, so it can't tell a site-wide outage apart from a bot block.
 Missoula is paused in `PAUSED` (`jail_roster/scrapers/__init__.py`) since 2026-12-10 for this reason:
 browsers can use its "ALL" postback, automated clients get a Cloudflare 403.
+
+## Blocked counties: what was tried (2026-12-20)
+Both stay off by the user's decision. Read this before retrying.
+
+**Missoula.** The GET of `/jailroster/Inmates` works from anywhere (it only shows last names starting
+with A). Every postback ("ALL" and the letter buttons) gets a Cloudflare challenge unless it comes from
+a real browser on a normal desktop. URL query params are ignored; CourtSchedule/Released have no table.
+- Failed: httpx from Mac or Cloud Run; ScraperAPI standard, premium, and render with a click instruction.
+- Failed: nodriver headless (Mac); nodriver + visible Chrome on Xvfb in Cloud Run, from Google's IP
+  and through a residential proxy; Camoufox on Cloud Run (Google IP); Chrome on a GCE Windows VM.
+  So the container/VM browser fingerprint is the blocker, not only the IP.
+- Untested: Camoufox through a residential proxy; ScraperAPI ultra_premium (paid plans only).
+- Works: nodriver with a visible Chrome window on the user's Mac (~300 inmates, passes in ~4 s).
+
+**Glacier** (dropped in `1c0abe4`; old scraper recoverable with `git show 1c0abe4^:jail_roster/scrapers/glacier.py`).
+The old route still works: WP media API `?search=active_inmate_report&mime_type=application/pdf`
+returns the latest PDF, and the old parser still reads it. The site (SiteGround) hangs after the TLS
+handshake for plain httpx/curl, but `curl_cffi` with `impersonate="chrome"` succeeds from the Mac.
+From Cloud Run it returns a non-JSON block page. Untested: curl_cffi through a residential proxy.
+
+Compute Engine was enabled for the Windows VM test; nothing runs on it.
