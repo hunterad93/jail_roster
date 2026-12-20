@@ -41,7 +41,8 @@ SCRAPERS = [
 # so their data disappears from the site at the next scrape.
 PAUSED = {
     # 2026-12-10: the roster moved behind Cloudflare bot protection. Browsers still work, but
-    # every automated "show all" postback gets a Cloudflare block page (403).
+    # every automated "show all" postback gets a Cloudflare challenge. Possibly an over-broad
+    # Cloudflare rule rather than a deliberate block; see CLAUDE.md "Blocked counties".
     "Missoula": "Paused: site now uses Cloudflare bot protection (since Dec 10, 2026), which blocks automated access",
 }
 

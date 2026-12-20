@@ -49,7 +49,8 @@ Expect ~240 credits/month from Gallatin + Glacier, up to ~420 while Wheatland an
 Use Claude in Chrome (the user's real Chrome), not the built-in Claude browser. Cloudflare-protected
 rosters block the built-in browser like a bot, so it can't tell a site-wide outage apart from a bot block.
 Missoula is paused in `PAUSED` (`jail_roster/scrapers/__init__.py`) since 2026-12-10 for this reason:
-browsers can use its "ALL" postback, automated clients get a Cloudflare 403.
+browsers can use its "ALL" postback, automated clients get a Cloudflare challenge (possibly an
+over-broad Cloudflare rule rather than a deliberate block; see below).
 
 ## Blocked counties: what was tried (2026-12-20)
 Missoula stays off by the user's decision; Glacier was brought back via ScraperAPI. Read this before retrying.
@@ -57,6 +58,11 @@ Missoula stays off by the user's decision; Glacier was brought back via ScraperA
 **Missoula.** The GET of `/jailroster/Inmates` works from anywhere (it only shows last names starting
 with A). Every postback ("ALL" and the letter buttons) gets a Cloudflare challenge unless it comes from
 a real browser on a normal desktop. URL query params are ignored; CourtSchedule/Released have no table.
+This may well be a misconfiguration rather than an intent to block the public roster: plain page loads
+pass, and only the form POSTs that the page's own navigation relies on are challenged, which looks like
+a broad bot-fight or "challenge all POSTs" rule (common on ASP.NET WebForms sites, where every button is
+a POST) rather than a targeted block. Worth a friendly note to Missoula County IT that their setup may
+be catching more than intended, e.g. asking whether the roster could be exempted or served via GET.
 - Failed: httpx from Mac or Cloud Run; ScraperAPI standard, premium, and render with a click instruction.
 - Failed: nodriver headless (Mac); nodriver + visible Chrome on Xvfb in Cloud Run, from Google's IP
   and through a residential proxy; Camoufox on Cloud Run (Google IP); Chrome on a GCE Windows VM.
