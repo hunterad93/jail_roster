@@ -19,11 +19,15 @@ for `public-jail-roster-database@magnetic-mender-389117.iam.gserviceaccount.com`
 
 | Job | Schedule | Runs |
 |---|---|---|
-| `jail-roster-weekday` | `50 8,10,12,14,16,18 * * 1-5` | 6/day Mon–Fri |
+| `jail-roster-weekday` | `50 8,12 * * 1-5` | 2/day Mon–Fri |
 | `jail-roster-weekend` | `50 8,12 * * 0,6` | 2/day Sat–Sun |
 
-About 148 runs/month. Changing frequency directly affects ScraperAPI usage (below).
+About 61 runs/month (weekdays cut from 6/day to 2/day on 2026-12-20). Changing frequency directly affects ScraperAPI usage (below).
 `gcloud scheduler jobs run <job> --location us-west1` fires an extra production scrape (uses credits).
+
+### Alerting
+Cloud Monitoring policy `Jail Roster Scraper Failure` (log match on `Failed to scrape`) emailed on every
+failure. Disabled (not deleted) on 2026-12-20; scraper health is reviewed by a weekly AI scheduled task instead.
 
 ### GCS bucket `gs://jail-roster-data-magnetic-mender`
 - `inmates.csv`, `sync_status.csv`: live data, overwritten every scrape (see `jail_roster/storage.py`).
@@ -36,8 +40,10 @@ Free plan: 1,000 credits/month, billing cycle resets on the 1st (~13:35 UTC). Pa
 running out just makes proxied scrapes fail until reset. Key is in Secret Manager as `SCRAPER_API_KEY`.
 Check usage: `curl "https://api.scraperapi.com/account?api_key=<key>"`.
 
-Only Gallatin uses it every run (xsrf token + one page = 2 credits); Lewis & Clark fetches directly and
-falls back to the proxy only if blocked. Expect ~300 credits/month; much more means something is falling back or retrying.
+Only Gallatin uses it every run (xsrf token + one page = 2 credits); Lewis & Clark, Wheatland (2 requests)
+and Park fetch directly and fall back to the proxy only if blocked (`http_get_with_fallback` in `base.py`).
+Expect ~120 credits/month from Gallatin, up to ~300 while Wheatland and Park are blocked from Cloud Run
+(they were as of 2026-12-19); much more means something else is falling back or retrying.
 
 ## Checking county sites by hand
 Use Claude in Chrome (the user's real Chrome), not the built-in Claude browser. Cloudflare-protected
